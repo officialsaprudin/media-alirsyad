@@ -24,8 +24,8 @@
             }
         }
     </script>
-    <!-- Phosphor Icons CDN -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Phosphor Icons CDN (pinned version) -->
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.2"></script>
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #0a0f1d; }
@@ -39,6 +39,17 @@
         }
         .media-crossfade {
             transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .yt-seamless-host,
+        .yt-seamless-host iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #000;
+        }
+        .yt-seamless-host iframe {
+            transform: scale(1.05);
+            pointer-events: auto;
         }
     </style>
 </head>
@@ -59,8 +70,8 @@
                     OMNISCIENT
                 </h1>
                 <p id="astralStatus" class="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                    Astral (BANJARMASIN 2113) Sinkron.
+                    <span id="astralStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span id="astralStatusText">Astral (BANJARMASIN 2113) Memuat...</span>
                 </p>
             </div>
         </div>
@@ -109,6 +120,21 @@
 
                 <form id="mediaForm" onsubmit="event.preventDefault(); KioskApp.saveMedia();" class="space-y-4">
                     <input type="hidden" id="editId" value="">
+                    <input type="hidden" id="inputSourceMode" value="url">
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Sumber Media</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="btnSourceUrl" onclick="KioskApp.setSourceMode('url')" class="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border border-cyan-500/60 bg-cyan-950/60 text-cyan-300 transition-all">
+                                <i class="ph-bold ph-globe text-base"></i>
+                                <span>URL / Cloud</span>
+                            </button>
+                            <button type="button" id="btnSourceLocal" onclick="KioskApp.setSourceMode('local')" class="px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 border border-slate-700/80 bg-slate-900/80 text-slate-300 hover:text-white transition-all">
+                                <i class="ph-bold ph-hard-drive text-base"></i>
+                                <span>File Lokal (Perangkat Ini)</span>
+                            </button>
+                        </div>
+                    </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Judul Media</label>
@@ -131,10 +157,21 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div id="urlSourceBox">
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Sumber URL / Video ID</label>
                         <input type="text" id="inputUrl" required placeholder="https://... atau YouTube ID" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 font-mono text-xs">
                         <p class="text-[11px] text-slate-400 mt-1">Mendukung link Google Drive View (otomatis diubah ke preview), URL GitHub Pages, dan video langsung.</p>
+                    </div>
+
+                    <div id="localSourceBox" class="hidden space-y-2">
+                        <label class="block text-xs font-semibold text-indigo-300 uppercase tracking-wider">Pilih File Video / Gambar Lokal</label>
+                        <label for="inputLocalFile" class="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-indigo-500/40 bg-indigo-950/20 hover:bg-indigo-950/35 hover:border-indigo-400/70 cursor-pointer transition-all text-center">
+                            <i class="ph-bold ph-upload-simple text-3xl text-indigo-400"></i>
+                            <span class="text-xs font-semibold text-slate-200">Klik untuk memilih file Video (MP4/WebM) atau Gambar (JPG/PNG/WebP)</span>
+                            <input type="file" id="inputLocalFile" accept="video/mp4,video/webm,video/ogg,video/quicktime,image/jpeg,image/png,image/webp,image/gif,image/avif,video/*,image/*" onchange="KioskApp.handleLocalFileChange(this.files[0])" class="hidden">
+                        </label>
+                        <p id="localFileMeta" class="text-xs text-indigo-300 font-mono">Belum ada file dipilih.</p>
+                        <p class="text-[11px] text-slate-400">File disimpan langsung di IndexedDB browser perangkat ini (tetap ada setelah refresh & diputar mulus tanpa internet).</p>
                     </div>
 
                     <!-- KONTROL SHOLAT: H-5 hingga H+15 (Total 20 Menit) -->
@@ -237,7 +274,7 @@
         <div id="bufferB" class="media-crossfade absolute inset-0 w-full h-full flex items-center justify-center opacity-0 pointer-events-auto"></div>
 
         <!-- Tombol Gerigi Menu Kiosk (Khusus TV / Layar Sentuh) -->
-        <button onclick="KioskApp.closeSlideshow()" title="Buka Pengaturan (Keluar Kiosk)" class="absolute top-4 right-4 z-40 p-2.5 rounded-xl bg-slate-900/50 hover:bg-slate-900/90 text-white/50 hover:text-white backdrop-blur-md border border-white/10 opacity-30 hover:opacity-100 transition-all active:scale-90 cursor-pointer shadow-lg">
+        <button onclick="KioskApp.closeSlideshow()" title="Buka Pengaturan (Keluar Kiosk)" class="absolute top-4 right-4 z-50 p-2.5 rounded-xl bg-slate-900/50 hover:bg-slate-900/90 text-white/50 hover:text-white backdrop-blur-md border border-white/10 opacity-30 hover:opacity-100 transition-all active:scale-90 cursor-pointer shadow-lg">
             <i class="ph-bold ph-gear text-2xl"></i>
         </button>
 
@@ -303,9 +340,6 @@
                 const app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
                 auth = getAuth(app);
-                signInAnonymously(auth).catch(err => {
-                    console.error("Firebase Anonymous Auth Error:", err);
-                });
             } catch (err) {
                 console.error("Firebase Init Failed:", err);
             }
@@ -339,69 +373,375 @@
             }
         };
 
+        function sanitizeHttpUrl(raw) {
+            if (typeof raw !== 'string') return null;
+            const trimmed = raw.trim();
+            if (!trimmed) return null;
+            try {
+                const parsed = new URL(trimmed);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.href;
+                }
+            } catch {
+                return null;
+            }
+            return null;
+        }
+
+        function sanitizeMediaUrl(raw) {
+            const httpUrl = sanitizeHttpUrl(raw);
+            if (httpUrl) return httpUrl;
+            if (typeof raw !== 'string') return null;
+            const trimmed = raw.trim();
+            if (!trimmed) return null;
+            if (trimmed.startsWith('//')) return null;
+            if (/[\r\n\0]/.test(trimmed)) return null;
+            if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return null;
+            return trimmed;
+        }
+
+        function computeLoopLeadSeconds(duration, maxLead = 0.3) {
+            if (!Number.isFinite(duration) || duration <= 0.5) return 0;
+            return Math.min(maxLead, Math.max(0.08, duration * 0.1));
+        }
+
+        let ytApiPromise = null;
+        function loadYouTubeAPI() {
+            if (window.YT && window.YT.Player) {
+                return Promise.resolve(window.YT);
+            }
+            if (ytApiPromise) return ytApiPromise;
+            ytApiPromise = new Promise((resolve) => {
+                let settled = false;
+                const finish = (val) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(val);
+                };
+                const timer = setTimeout(() => finish(null), 5000);
+                const prevReady = window.onYouTubeIframeAPIReady;
+                window.onYouTubeIframeAPIReady = () => {
+                    clearTimeout(timer);
+                    if (typeof prevReady === 'function') {
+                        try { prevReady(); } catch {}
+                    }
+                    finish(window.YT && window.YT.Player ? window.YT : null);
+                };
+                const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+                if (!existing) {
+                    const tag = document.createElement('script');
+                    tag.src = 'https://www.youtube.com/iframe_api';
+                    tag.async = true;
+                    tag.onerror = () => {
+                        clearTimeout(timer);
+                        finish(null);
+                    };
+                    document.head.appendChild(tag);
+                }
+            });
+            return ytApiPromise;
+        }
+
+        function normalizeDriveUrl(raw) {
+            if (typeof raw !== 'string') return null;
+            const trimmed = raw.trim();
+            if (!trimmed) return null;
+            try {
+                const parsed = new URL(trimmed);
+                if (parsed.hostname.toLowerCase() !== 'drive.google.com') return null;
+                const pathMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+                const fileId = (pathMatch && pathMatch[1]) || parsed.searchParams.get('id');
+                if (fileId && /^[a-zA-Z0-9_-]+$/.test(fileId)) {
+                    return `https://drive.google.com/file/d/${fileId}/preview`;
+                }
+            } catch {
+                return null;
+            }
+            return null;
+        }
+
+        function extractYouTubeId(raw) {
+            if (typeof raw !== 'string') return null;
+            const trimmed = raw.trim();
+            if (!trimmed) return null;
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+            try {
+                const parsed = new URL(trimmed);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+                const host = parsed.hostname.toLowerCase();
+                let id = null;
+                if (host === 'youtu.be') {
+                    id = parsed.pathname.split('/').filter(Boolean)[0] || null;
+                } else if (
+                    host === 'youtube.com' ||
+                    host === 'www.youtube.com' ||
+                    host === 'm.youtube.com' ||
+                    host === 'youtube-nocookie.com' ||
+                    host === 'www.youtube-nocookie.com'
+                ) {
+                    const vParam = parsed.searchParams.get('v');
+                    if (vParam) {
+                        id = vParam;
+                    } else {
+                        const match = parsed.pathname.match(/\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})/);
+                        if (match) id = match[1];
+                    }
+                }
+                return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function clampDuration(val) {
+            const num = Number(val);
+            const fallback = Number.isFinite(num) && num > 0 ? Math.floor(num) : 15;
+            return Math.max(5, fallback);
+        }
+
+        function isTimeInWindow(currentUnits, targetUnits, beforeUnits, afterUnits, periodUnits) {
+            let diff = currentUnits - targetUnits;
+            if (Math.abs(diff) > periodUnits / 2) {
+                diff = diff > 0 ? diff - periodUnits : diff + periodUnits;
+            }
+            return diff >= -beforeUnits && diff < afterUnits;
+        }
+
+        function getLocalDateKey(date = new Date()) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function detectLocalMediaType(mimeType, fileName) {
+            const mime = String(mimeType || '').toLowerCase();
+            if (mime.startsWith('video/')) return 'video';
+            if (mime.startsWith('image/')) return 'image';
+            const lowerName = String(fileName || '').trim().toLowerCase();
+            if (/\.(mp4|webm|ogg|ogv|mov|m4v)$/.test(lowerName)) return 'video';
+            if (/\.(jpg|jpeg|png|webp|gif|avif)$/.test(lowerName)) return 'image';
+            return null;
+        }
+
+        function formatBytes(bytes) {
+            const n = Number(bytes);
+            if (!Number.isFinite(n) || n < 0) return '0 B';
+            if (n < 1024) return `${Math.round(n)} B`;
+            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+            if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+            return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        }
+
+        function stripFileExtension(fileName) {
+            const trimmed = String(fileName || '').trim();
+            if (!trimmed) return 'Media Lokal';
+            const dotIdx = trimmed.lastIndexOf('.');
+            const base = dotIdx > 0 ? trimmed.slice(0, dotIdx).trim() : trimmed;
+            return base || 'Media Lokal';
+        }
+
+        const LocalMediaDB = {
+            DB_NAME: 'omniscient_local_media_v1',
+            STORE_NAME: 'media',
+            dbPromise: null,
+            open: function() {
+                if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+                if (this.dbPromise) return this.dbPromise;
+                this.dbPromise = new Promise((resolve, reject) => {
+                    const req = indexedDB.open(this.DB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const database = req.result;
+                        if (!database.objectStoreNames.contains(this.STORE_NAME)) {
+                            database.createObjectStore(this.STORE_NAME, { keyPath: 'id' });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => {
+                        this.dbPromise = null;
+                        reject(req.error);
+                    };
+                });
+                return this.dbPromise;
+            },
+            getAll: async function() {
+                const database = await this.open();
+                if (!database) return [];
+                return new Promise((resolve, reject) => {
+                    const tx = database.transaction(this.STORE_NAME, 'readonly');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.getAll();
+                    req.onsuccess = () => {
+                        const items = Array.isArray(req.result) ? req.result : [];
+                        items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                        resolve(items);
+                    };
+                    req.onerror = () => reject(req.error);
+                });
+            },
+            put: async function(record) {
+                const database = await this.open();
+                if (!database) throw new Error('IndexedDB tidak tersedia');
+                return new Promise((resolve, reject) => {
+                    const tx = database.transaction(this.STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.put(record);
+                    tx.oncomplete = () => resolve(record);
+                    tx.onerror = () => reject(tx.error || req.error);
+                    tx.onabort = () => reject(tx.error || req.error || new Error('Transaksi dibatalkan'));
+                });
+            },
+            remove: async function(id) {
+                const database = await this.open();
+                if (!database) return;
+                return new Promise((resolve, reject) => {
+                    const tx = database.transaction(this.STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(this.STORE_NAME);
+                    const req = store.delete(id);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error || req.error);
+                });
+            }
+        };
+
         window.KioskApp = {
             currentItems: [],
+            cloudItems: [],
+            localItems: [],
+            pendingLocalFile: null,
+            localObjectUrls: new Map(),
             currentSlideIndex: 0,
             activeBuffer: 'bufferA',
             slideTimer: null,
-            hudTimer: null,
+            progressTimer: null,
+            fadeTimer: null,
+            cleanupTimer: null,
+            slideGeneration: 0,
+            bufferCleanups: { bufferA: null, bufferB: null },
             targetDeleteId: null,
 
             // Jangkar Memori (Anti-Reload untuk single media looping)
-            currentPlayingId: null,
+            currentPlayingSignature: null,
 
             // Penanda Autoplay Otomatis saat Buka Halaman
             hasAutoStarted: false,
 
             // Logika Waktu Sholat
             prayerJadwal: null,
+            prayerDateKey: null,
+            prayerFetching: false,
+            lastPrayerFetchAttempt: 0,
             isPrayerModeActive: false,
             prayerInterval: null,
 
             // Logika Bel Pelajaran Sekolah
             isBellModeActive: false,
+            activeBellIds: [],
             bellInterval: null,
+
+            getLocalObjectUrl: function(item) {
+                if (!item || !item.blob) return null;
+                const cacheKey = `${item.id}|${item.updatedAt || item.createdAt || 0}|${item.fileSize || 0}`;
+                const existing = this.localObjectUrls.get(item.id);
+                if (existing && existing.key === cacheKey) return existing.url;
+                if (existing) {
+                    try { URL.revokeObjectURL(existing.url); } catch {}
+                }
+                const url = URL.createObjectURL(item.blob);
+                this.localObjectUrls.set(item.id, { key: cacheKey, url });
+                return url;
+            },
+
+            revokeLocalObjectUrl: function(id) {
+                const existing = this.localObjectUrls.get(id);
+                if (existing) {
+                    try { URL.revokeObjectURL(existing.url); } catch {}
+                    this.localObjectUrls.delete(id);
+                }
+            },
+
+            syncCombinedItems: function() {
+                this.currentItems = [...this.cloudItems, ...this.localItems];
+                this.renderGallery();
+
+                if (this.currentItems.length === 0) {
+                    if (!document.getElementById('viewSlideshow').classList.contains('hidden')) {
+                        this.closeSlideshow();
+                    }
+                } else if (!this.hasAutoStarted) {
+                    this.hasAutoStarted = true;
+                    this.startSlideshow(0);
+                }
+            },
 
             init: async function() {
                 this.setupKeyboardEvents();
+                this.startPrayerMonitor();
                 this.fetchPrayerTimes();
                 this.startBellMonitor();
                 this.renderBellTimeBadges(BELL_PRESETS.reguler.times);
 
+                try {
+                    this.localItems = await LocalMediaDB.getAll();
+                    if (this.localItems.length > 0) {
+                        this.syncCombinedItems();
+                    }
+                } catch (err) {
+                    console.error("LocalMediaDB Load Error:", err);
+                }
+
                 if (is_preview) {
                     this.showToast("Berjalan di Mode Preview (Mock Data).", "info");
                     // Data Mock Presisi Lengkap dengan Dukungan Template Bel
-                    this.currentItems = [
+                    this.cloudItems = [
                         { id: 'm1', title: "Jadwal Sholat Live", type: "iframe", url: "https://officialsaprudin.github.io/JADWAL-SHOLAT/", duration: 30, isPrayer: true, isBell: false, bellTemplate: "reguler", bellTimes: "", isMuted: false },
                         { id: 'm2', title: "Bel Pelajaran Sekolah", type: "iframe", url: "https://officialsaprudin.github.io/JADWAL-SHOLAT/", duration: 30, isPrayer: false, isBell: true, bellTemplate: "reguler", bellTimes: BELL_PRESETS.reguler.times, isMuted: false },
                         { id: 'm3', title: "Profile Video (Loop)", type: "video", url: "https://www.w3schools.com/html/mov_bbb.mp4", duration: 25, isPrayer: false, isBell: false, bellTemplate: "reguler", bellTimes: "", isMuted: true },
                         { id: 'm4', title: "YouTube Cinematic", type: "youtube", url: "dQw4w9WgXcQ", duration: 15, isPrayer: false, isBell: false, bellTemplate: "reguler", bellTimes: "", isMuted: true }
                     ];
-                    this.renderGallery();
-
-                    // Langsung memutar media pertama tanpa menunggu tombol diklik
-                    if (!this.hasAutoStarted && this.currentItems.length > 0) {
-                        this.hasAutoStarted = true;
-                        this.startSlideshow(0);
-                    }
+                    this.syncCombinedItems();
                 } else {
+                    if (!db) {
+                        this.showToast("Inisialisasi Firebase gagal.", "error");
+                        return;
+                    }
                     this.showToast("Menghubungkan ke Cloud Singularity...", "info");
+                    if (auth) {
+                        try {
+                            await signInAnonymously(auth);
+                        } catch (err) {
+                            console.error("Firebase Anonymous Auth Error:", err);
+                        }
+                    }
                     try {
                         onSnapshot(collection(db, "media"), (snapshot) => {
-                            this.currentItems = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                            this.renderGallery();
-
-                            // Langsung memutar media pertama saat data Cloud diterima
-                            if (!this.hasAutoStarted && this.currentItems.length > 0) {
-                                this.hasAutoStarted = true;
-                                this.startSlideshow(0);
-                            }
+                            this.cloudItems = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                            this.syncCombinedItems();
                         }, (error) => {
+                            console.error("Firestore Snapshot Error:", error);
                             this.showToast("GERBANG TERKUNCI: Periksa Firestore Rules.", "error");
                         });
                     } catch (err) {
+                        console.error("Firestore Connection Error:", err);
                         this.showToast("Koneksi Cloud Terputus.", "error");
                     }
+                }
+            },
+
+            setAstralStatus: function(text, ok = true) {
+                const statusEl = document.getElementById('astralStatus');
+                const dotEl = document.getElementById('astralStatusDot');
+                const textEl = document.getElementById('astralStatusText');
+                if (textEl) textEl.textContent = text;
+                if (statusEl) {
+                    statusEl.className = ok
+                        ? "text-xs text-emerald-400 font-medium flex items-center gap-1.5"
+                        : "text-xs text-amber-400 font-medium flex items-center gap-1.5";
+                }
+                if (dotEl) {
+                    dotEl.className = ok
+                        ? "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"
+                        : "w-1.5 h-1.5 rounded-full bg-amber-400";
                 }
             },
 
@@ -410,7 +750,7 @@
                 if (!preset) return;
 
                 document.getElementById('inputBellTemplate').value = templateKey;
-                document.getElementById('selectedTemplateLabel').innerText = `${preset.name} Aktif`;
+                document.getElementById('selectedTemplateLabel').textContent = `${preset.name} Aktif`;
 
                 const allKeys = ['reguler', 'ulangan_2', 'ulangan_3', 'darurat_2', 'darurat_3', 'kustom'];
                 allKeys.forEach(key => {
@@ -435,18 +775,25 @@
             renderBellTimeBadges: function(timesString) {
                 const container = document.getElementById('bellTimesPreview');
                 if (!container) return;
-                const times = (timesString || '').split(',').map(t => t.trim()).filter(Boolean);
+                const times = String(timesString || '').split(',').map(t => t.trim()).filter(Boolean);
 
                 if (times.length === 0) {
-                    container.innerHTML = `<span class="text-xs text-slate-500 italic">Belum ada jam bel yang diisi</span>`;
+                    const emptySpan = document.createElement('span');
+                    emptySpan.className = "text-xs text-slate-500 italic";
+                    emptySpan.textContent = "Belum ada jam bel yang diisi";
+                    container.replaceChildren(emptySpan);
                     return;
                 }
 
-                container.innerHTML = times.map(t => `
-                    <span class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-600/40 text-amber-300 font-mono text-[11px] flex items-center gap-1">
-                        <i class="ph-bold ph-bell-simple text-[10px]"></i> ${t}
-                    </span>
-                `).join('');
+                const badges = times.map(t => {
+                    const badge = document.createElement('span');
+                    badge.className = "px-2 py-0.5 rounded bg-amber-950/70 border border-amber-600/40 text-amber-300 font-mono text-[11px] flex items-center gap-1";
+                    const icon = document.createElement('i');
+                    icon.className = "ph-bold ph-bell-simple text-[10px]";
+                    badge.append(icon, document.createTextNode(` ${t}`));
+                    return badge;
+                });
+                container.replaceChildren(...badges);
             },
 
             switchBellTemplateDirectly: async function(mediaId, newTemplateKey) {
@@ -456,22 +803,50 @@
                 const item = this.currentItems.find(i => i.id === mediaId);
                 if (!item) return;
 
-                item.bellTemplate = newTemplateKey;
-                if (newTemplateKey !== 'kustom') {
-                    item.bellTimes = preset.times;
+                const nextTimes = newTemplateKey === 'kustom' ? (item.bellTimes || '') : preset.times;
+
+                if (item.isLocal) {
+                    const updated = { ...item, bellTemplate: newTemplateKey, bellTimes: nextTimes, updatedAt: Date.now() };
+                    try {
+                        await LocalMediaDB.put(updated);
+                        this.localItems = this.localItems.map(i => i.id === mediaId ? updated : i);
+                        this.syncCombinedItems();
+                        if (newTemplateKey === 'kustom') {
+                            this.showToast("Mode Kustom dipilih — klik ikon Edit untuk mengubah jam bel.", "info");
+                        } else {
+                            this.showToast(`Lokal: Template bel menjadi ${preset.name}`, "success");
+                        }
+                    } catch (err) {
+                        this.renderGallery();
+                        this.showToast("Gagal memperbarui template lokal.", "error");
+                    }
+                    return;
                 }
 
                 if (is_preview) {
-                    this.renderGallery();
-                    this.showToast(`Template bel diubah ke: ${preset.name}`, "success");
+                    item.bellTemplate = newTemplateKey;
+                    item.bellTimes = nextTimes;
+                    this.syncCombinedItems();
+                    if (newTemplateKey === 'kustom') {
+                        this.showToast("Mode Kustom dipilih — klik ikon Edit untuk mengubah jam bel.", "info");
+                    } else {
+                        this.showToast(`Template bel diubah ke: ${preset.name}`, "success");
+                    }
                 } else {
                     try {
                         await updateDoc(doc(db, "media", mediaId), {
-                            bellTemplate: item.bellTemplate,
-                            bellTimes: item.bellTimes
+                            bellTemplate: newTemplateKey,
+                            bellTimes: nextTimes
                         });
-                        this.showToast(`Cloud: Template bel menjadi ${preset.name}`, "success");
+                        item.bellTemplate = newTemplateKey;
+                        item.bellTimes = nextTimes;
+                        if (newTemplateKey === 'kustom') {
+                            this.showToast("Mode Kustom dipilih — klik ikon Edit untuk mengubah jam bel.", "info");
+                        } else {
+                            this.showToast(`Cloud: Template bel menjadi ${preset.name}`, "success");
+                        }
                     } catch (err) {
+                        this.renderGallery();
                         this.showToast("Gagal memperbarui template di Cloud.", "error");
                     }
                 }
@@ -482,80 +857,166 @@
                 const empty = document.getElementById('galleryEmpty');
 
                 if (this.currentItems.length === 0) {
-                    grid.innerHTML = '';
+                    grid.replaceChildren();
                     empty.classList.remove('hidden');
                     return;
                 }
 
                 empty.classList.add('hidden');
-                grid.innerHTML = this.currentItems.map((item) => {
-                    let iconMarkup = '<i class="ph-bold ph-globe text-cyan-400 text-6xl"></i>';
+                const cards = this.currentItems.map((item) => {
+                    let iconClass = 'ph-bold ph-globe text-cyan-400 text-6xl';
                     let bgThumb = 'bg-[#0b2434]';
 
                     if (item.type === 'video') {
-                        iconMarkup = '<i class="ph-bold ph-video-camera text-blue-400 text-6xl"></i>';
+                        iconClass = 'ph-bold ph-video-camera text-blue-400 text-6xl';
                         bgThumb = 'bg-[#0f1d3a]';
                     } else if (item.type === 'youtube') {
-                        iconMarkup = '<i class="ph-fill ph-youtube-logo text-red-500 text-6xl"></i>';
+                        iconClass = 'ph-fill ph-youtube-logo text-red-500 text-6xl';
                         bgThumb = 'bg-[#2d0e0e]';
                     } else if (item.type === 'image') {
-                        iconMarkup = '<i class="ph-bold ph-image text-emerald-400 text-6xl"></i>';
+                        iconClass = 'ph-bold ph-image text-emerald-400 text-6xl';
                         bgThumb = 'bg-[#0e2a22]';
                     }
 
                     const currentTpl = item.bellTemplate || 'reguler';
-                    const tplName = (BELL_PRESETS[currentTpl] ? BELL_PRESETS[currentTpl].name : currentTpl);
+                    const tplName = BELL_PRESETS[currentTpl] ? BELL_PRESETS[currentTpl].name : currentTpl;
 
-                    return `
-                    <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 hover:border-cyan-500/40 transition-all flex flex-col group">
-                        <!-- Thumbnail Preview -->
-                        <div class="relative w-full h-44 ${bgThumb} flex items-center justify-center overflow-hidden border-b border-slate-800">
-                            ${iconMarkup}
-                            
-                            <!-- Badges -->
-                            <div class="absolute top-2.5 right-2.5 bg-black/70 backdrop-blur text-xs font-mono px-2.5 py-1 rounded-md text-cyan-300 flex items-center gap-1.5 border border-white/5">
-                                <i class="ph-bold ph-timer"></i> ${item.duration}s
-                            </div>
-                            ${item.isMuted ? `<div class="absolute top-10 right-2.5 bg-orange-600/90 text-xs px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1 font-semibold"><i class="ph-bold ph-speaker-slash"></i> Muted</div>` : ''}
-                            ${item.isPrayer ? `<div class="absolute top-2.5 left-2.5 bg-emerald-600 text-xs font-bold px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1"><i class="ph-fill ph-mosque"></i> SHOLAT</div>` : ''}
-                            ${item.isBell ? `<div class="absolute ${item.isPrayer ? 'top-10' : 'top-2.5'} left-2.5 bg-amber-600 text-xs font-bold px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1"><i class="ph-fill ph-bell-ringing"></i> BEL: ${tplName}</div>` : ''}
-                        </div>
-                        
-                        <!-- Card Details -->
-                        <div class="p-4 flex-1 flex flex-col justify-between">
-                            <div>
-                                <h3 class="font-bold text-white text-base group-hover:text-cyan-300 transition-colors line-clamp-1">${item.title}</h3>
-                                <p class="text-xs uppercase font-mono tracking-wider text-slate-400 mt-1">${item.type}</p>
-                                
-                                ${item.isBell ? `
-                                <div class="mt-3 p-2 bg-amber-950/30 border border-amber-600/30 rounded-xl space-y-1.5">
-                                    <div class="flex items-center justify-between text-xs">
-                                        <span class="text-amber-300 font-semibold flex items-center gap-1"><i class="ph-bold ph-sliders"></i> Template Aktif:</span>
-                                        <select onchange="KioskApp.switchBellTemplateDirectly('${item.id}', this.value)" class="bg-slate-900 border border-amber-600/40 text-amber-200 text-xs rounded-lg px-2 py-0.5 focus:outline-none focus:border-amber-400 cursor-pointer">
-                                            <option value="reguler" ${currentTpl === 'reguler' ? 'selected' : ''}>Reguler</option>
-                                            <option value="ulangan_2" ${currentTpl === 'ulangan_2' ? 'selected' : ''}>Ulangan 2</option>
-                                            <option value="ulangan_3" ${currentTpl === 'ulangan_3' ? 'selected' : ''}>Ulangan 3</option>
-                                            <option value="darurat_2" ${currentTpl === 'darurat_2' ? 'selected' : ''}>Darurat 2</option>
-                                            <option value="darurat_3" ${currentTpl === 'darurat_3' ? 'selected' : ''}>Darurat 3</option>
-                                            <option value="kustom" ${currentTpl === 'kustom' ? 'selected' : ''}>Kustom</option>
-                                        </select>
-                                    </div>
-                                    <p class="text-[10px] text-amber-200/70 font-mono truncate" title="${item.bellTimes || ''}">
-                                        ${item.bellTimes || 'Belum ada jam'}
-                                    </p>
-                                </div>` : ''}
-                            </div>
-                            <div class="flex items-center justify-end gap-2 pt-4 border-t border-slate-800/60 mt-3">
-                                <button onclick="KioskApp.editItem('${item.id}')" class="p-2 rounded-lg bg-slate-800 hover:bg-cyan-950 text-slate-300 hover:text-cyan-400 transition-colors" title="Edit">
-                                    <i class="ph-bold ph-pencil-simple text-base"></i>
-                                </button>
-                                <button onclick="KioskApp.promptDelete('${item.id}')" class="p-2 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-400 transition-colors" title="Hapus">
-                                    <i class="ph-bold ph-trash text-base"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('');
+                    const card = document.createElement('div');
+                    card.className = "glass-panel rounded-2xl overflow-hidden border border-slate-800 hover:border-cyan-500/40 transition-all flex flex-col group";
+
+                    // Thumbnail Preview
+                    const thumb = document.createElement('div');
+                    thumb.className = `relative w-full h-44 ${bgThumb} flex items-center justify-center overflow-hidden border-b border-slate-800`;
+                    const thumbIcon = document.createElement('i');
+                    thumbIcon.className = iconClass;
+                    thumb.appendChild(thumbIcon);
+
+                    // Duration Badge
+                    const durBadge = document.createElement('div');
+                    durBadge.className = "absolute top-2.5 right-2.5 bg-black/70 backdrop-blur text-xs font-mono px-2.5 py-1 rounded-md text-cyan-300 flex items-center gap-1.5 border border-white/5";
+                    const durIcon = document.createElement('i');
+                    durIcon.className = "ph-bold ph-timer";
+                    durBadge.append(durIcon, document.createTextNode(` ${clampDuration(item.duration)}s`));
+                    thumb.appendChild(durBadge);
+
+                    if (item.isMuted) {
+                        const muteBadge = document.createElement('div');
+                        muteBadge.className = "absolute top-10 right-2.5 bg-orange-600/90 text-xs px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1 font-semibold";
+                        const muteIcon = document.createElement('i');
+                        muteIcon.className = "ph-bold ph-speaker-slash";
+                        muteBadge.append(muteIcon, document.createTextNode(" Muted"));
+                        thumb.appendChild(muteBadge);
+                    }
+
+                    if (item.isPrayer) {
+                        const prayerBadge = document.createElement('div');
+                        prayerBadge.className = "absolute top-2.5 left-2.5 bg-emerald-600 text-xs font-bold px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1";
+                        const prayerIcon = document.createElement('i');
+                        prayerIcon.className = "ph-fill ph-mosque";
+                        prayerBadge.append(prayerIcon, document.createTextNode(" SHOLAT"));
+                        thumb.appendChild(prayerBadge);
+                    }
+
+                    if (item.isBell) {
+                        const bellBadge = document.createElement('div');
+                        bellBadge.className = `absolute ${item.isPrayer ? 'top-10' : 'top-2.5'} left-2.5 bg-amber-600 text-xs font-bold px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1`;
+                        const bellIcon = document.createElement('i');
+                        bellIcon.className = "ph-fill ph-bell-ringing";
+                        bellBadge.append(bellIcon, document.createTextNode(` BEL: ${tplName}`));
+                        thumb.appendChild(bellBadge);
+                    }
+
+                    if (item.isLocal) {
+                        const localBadge = document.createElement('div');
+                        localBadge.className = "absolute bottom-2.5 left-2.5 bg-indigo-600/95 text-xs font-bold px-2.5 py-1 rounded-md text-white shadow-lg flex items-center gap-1";
+                        const localIcon = document.createElement('i');
+                        localIcon.className = "ph-bold ph-hard-drive";
+                        localBadge.append(localIcon, document.createTextNode(" LOKAL"));
+                        thumb.appendChild(localBadge);
+                    }
+
+                    // Card Details
+                    const body = document.createElement('div');
+                    body.className = "p-4 flex-1 flex flex-col justify-between";
+
+                    const info = document.createElement('div');
+                    const titleEl = document.createElement('h3');
+                    titleEl.className = "font-bold text-white text-base group-hover:text-cyan-300 transition-colors line-clamp-1";
+                    titleEl.textContent = item.title || 'Tanpa Judul';
+
+                    const typeEl = document.createElement('p');
+                    typeEl.className = "text-xs uppercase font-mono tracking-wider text-slate-400 mt-1";
+                    typeEl.textContent = item.isLocal
+                        ? `${item.type || 'video'} • LOKAL (${formatBytes(item.fileSize || 0)})`
+                        : (item.type || 'iframe');
+
+                    info.append(titleEl, typeEl);
+
+                    if (item.isBell) {
+                        const bellPanel = document.createElement('div');
+                        bellPanel.className = "mt-3 p-2 bg-amber-950/30 border border-amber-600/30 rounded-xl space-y-1.5";
+
+                        const row = document.createElement('div');
+                        row.className = "flex items-center justify-between text-xs";
+
+                        const lbl = document.createElement('span');
+                        lbl.className = "text-amber-300 font-semibold flex items-center gap-1";
+                        const sliderIcon = document.createElement('i');
+                        sliderIcon.className = "ph-bold ph-sliders";
+                        lbl.append(sliderIcon, document.createTextNode(" Template Aktif:"));
+
+                        const select = document.createElement('select');
+                        select.className = "bg-slate-900 border border-amber-600/40 text-amber-200 text-xs rounded-lg px-2 py-0.5 focus:outline-none focus:border-amber-400 cursor-pointer";
+                        Object.entries(BELL_PRESETS).forEach(([key, preset]) => {
+                            const opt = document.createElement('option');
+                            opt.value = key;
+                            opt.textContent = preset.name;
+                            opt.selected = currentTpl === key;
+                            select.appendChild(opt);
+                        });
+                        select.addEventListener('change', (e) => {
+                            this.switchBellTemplateDirectly(item.id, e.target.value);
+                        });
+
+                        row.append(lbl, select);
+
+                        const timesLine = document.createElement('p');
+                        timesLine.className = "text-[10px] text-amber-200/70 font-mono truncate";
+                        timesLine.title = item.bellTimes || '';
+                        timesLine.textContent = item.bellTimes || 'Belum ada jam';
+
+                        bellPanel.append(row, timesLine);
+                        info.appendChild(bellPanel);
+                    }
+
+                    const actions = document.createElement('div');
+                    actions.className = "flex items-center justify-end gap-2 pt-4 border-t border-slate-800/60 mt-3";
+
+                    const btnEdit = document.createElement('button');
+                    btnEdit.type = "button";
+                    btnEdit.className = "p-2 rounded-lg bg-slate-800 hover:bg-cyan-950 text-slate-300 hover:text-cyan-400 transition-colors";
+                    btnEdit.title = "Edit";
+                    const editIcon = document.createElement('i');
+                    editIcon.className = "ph-bold ph-pencil-simple text-base";
+                    btnEdit.appendChild(editIcon);
+                    btnEdit.addEventListener('click', () => this.editItem(item.id));
+
+                    const btnDelete = document.createElement('button');
+                    btnDelete.type = "button";
+                    btnDelete.className = "p-2 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-400 transition-colors";
+                    btnDelete.title = "Hapus";
+                    const deleteIcon = document.createElement('i');
+                    deleteIcon.className = "ph-bold ph-trash text-base";
+                    btnDelete.appendChild(deleteIcon);
+                    btnDelete.addEventListener('click', () => this.promptDelete(item.id));
+
+                    actions.append(btnEdit, btnDelete);
+                    body.append(info, actions);
+                    card.append(thumb, body);
+                    return card;
+                });
+
+                grid.replaceChildren(...cards);
             },
 
             toggleView: function(viewName) {
@@ -578,54 +1039,199 @@
                 }
             },
 
+            setSourceMode: function(mode, lockOther = false) {
+                const isLocal = mode === 'local';
+                document.getElementById('inputSourceMode').value = isLocal ? 'local' : 'url';
+
+                const btnUrl = document.getElementById('btnSourceUrl');
+                const btnLocal = document.getElementById('btnSourceLocal');
+                const activeUrlCls = "px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border border-cyan-500/60 bg-cyan-950/60 text-cyan-300 transition-all";
+                const activeLocalCls = "px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border border-indigo-500/60 bg-indigo-950/60 text-indigo-300 transition-all";
+                const idleCls = "px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 border border-slate-700/80 bg-slate-900/80 text-slate-300 hover:text-white transition-all";
+
+                btnUrl.className = isLocal ? idleCls : activeUrlCls;
+                btnLocal.className = isLocal ? activeLocalCls : idleCls;
+                btnUrl.disabled = Boolean(lockOther && isLocal);
+                btnLocal.disabled = Boolean(lockOther && !isLocal);
+                btnUrl.classList.toggle('opacity-40', btnUrl.disabled);
+                btnUrl.classList.toggle('cursor-not-allowed', btnUrl.disabled);
+                btnLocal.classList.toggle('opacity-40', btnLocal.disabled);
+                btnLocal.classList.toggle('cursor-not-allowed', btnLocal.disabled);
+
+                document.getElementById('urlSourceBox').classList.toggle('hidden', isLocal);
+                document.getElementById('localSourceBox').classList.toggle('hidden', !isLocal);
+                document.getElementById('inputUrl').required = !isLocal;
+
+                const typeSelect = document.getElementById('inputType');
+                Array.from(typeSelect.options).forEach((opt) => {
+                    if (opt.value === 'iframe' || opt.value === 'youtube') {
+                        opt.disabled = isLocal;
+                    }
+                });
+                if (isLocal && (typeSelect.value === 'iframe' || typeSelect.value === 'youtube')) {
+                    typeSelect.value = 'video';
+                }
+
+                const isEditing = Boolean(document.getElementById('editId').value);
+                document.getElementById('btnSubmitForm').textContent = isEditing
+                    ? (isLocal ? "Perbarui Media Lokal" : "Perbarui Database")
+                    : (isLocal ? "Simpan Media Lokal" : "Suntikkan ke Database");
+            },
+
+            handleLocalFileChange: function(file) {
+                if (!file) {
+                    this.pendingLocalFile = null;
+                    return;
+                }
+                const detectedType = detectLocalMediaType(file.type, file.name);
+                if (!detectedType) {
+                    document.getElementById('inputLocalFile').value = '';
+                    this.pendingLocalFile = null;
+                    this.showToast("Format file tidak didukung. Pilih video (MP4/WebM) atau gambar (JPG/PNG/WebP/GIF).", "error");
+                    return;
+                }
+                this.pendingLocalFile = file;
+                document.getElementById('inputType').value = detectedType;
+                const titleInput = document.getElementById('inputTitle');
+                if (titleInput.value.trim() === '') {
+                    titleInput.value = stripFileExtension(file.name);
+                }
+                document.getElementById('localFileMeta').textContent = `${file.name} (${detectedType.toUpperCase()}, ${formatBytes(file.size)})`;
+            },
+
             resetForm: function() {
+                this.pendingLocalFile = null;
                 document.getElementById('editId').value = '';
                 document.getElementById('inputTitle').value = '';
                 document.getElementById('inputType').value = 'iframe';
                 document.getElementById('inputUrl').value = '';
+                document.getElementById('inputLocalFile').value = '';
+                document.getElementById('localFileMeta').textContent = 'Belum ada file dipilih.';
                 document.getElementById('inputDuration').value = '30';
                 document.getElementById('inputIsPrayer').checked = false;
                 document.getElementById('inputIsBell').checked = false;
                 this.selectBellTemplate('reguler');
                 document.getElementById('bellBox').classList.add('hidden');
                 document.getElementById('inputIsMuted').checked = false;
-                document.getElementById('formTitle').innerHTML = `<i class="ph-bold ph-plus-circle text-cyan-400"></i> Injeksi Media Baru`;
-                document.getElementById('btnSubmitForm').innerText = "Suntikkan ke Database";
+                this.setSourceMode('url', false);
+
+                const formTitle = document.getElementById('formTitle');
+                const icon = document.createElement('i');
+                icon.className = "ph-bold ph-plus-circle text-cyan-400";
+                formTitle.replaceChildren(icon, document.createTextNode(" Injeksi Media Baru"));
             },
 
             saveMedia: async function() {
                 const editId = document.getElementById('editId').value;
+                const sourceMode = document.getElementById('inputSourceMode').value || 'url';
                 const title = document.getElementById('inputTitle').value.trim() || 'Tanpa Judul';
                 let type = document.getElementById('inputType').value;
                 let url = document.getElementById('inputUrl').value.trim();
-                const duration = parseInt(document.getElementById('inputDuration').value) || 15;
+                const duration = clampDuration(document.getElementById('inputDuration').value);
                 const isPrayer = document.getElementById('inputIsPrayer').checked;
                 const isBell = document.getElementById('inputIsBell').checked;
                 const bellTemplate = document.getElementById('inputBellTemplate').value || 'reguler';
                 const bellTimes = document.getElementById('inputBellTimes').value.trim();
                 const isMuted = document.getElementById('inputIsMuted').checked;
 
+                if (sourceMode === 'local') {
+                    const existing = editId ? this.localItems.find(i => i.id === editId) : null;
+                    if (!editId && !this.pendingLocalFile) {
+                        return this.showToast("Pilih file video atau gambar dari perangkat terlebih dahulu.", "error");
+                    }
+                    if (editId && !existing) {
+                        return this.showToast("Data media lokal tidak ditemukan.", "error");
+                    }
+
+                    const file = this.pendingLocalFile;
+                    const detectedType = file
+                        ? detectLocalMediaType(file.type, file.name)
+                        : (existing.type === 'image' ? 'image' : 'video');
+                    if (!detectedType) {
+                        return this.showToast("Format file lokal tidak valid.", "error");
+                    }
+
+                    const now = Date.now();
+                    const record = {
+                        id: editId || `local_${now}_${Math.random().toString(36).slice(2, 7)}`,
+                        isLocal: true,
+                        title,
+                        type: detectedType,
+                        url: '',
+                        fileName: file ? file.name : existing.fileName,
+                        fileSize: file ? file.size : existing.fileSize,
+                        mimeType: file ? file.type : existing.mimeType,
+                        blob: file || existing.blob,
+                        duration,
+                        isPrayer,
+                        isBell,
+                        bellTemplate,
+                        bellTimes,
+                        isMuted,
+                        createdAt: existing ? (existing.createdAt || now) : now,
+                        updatedAt: now
+                    };
+
+                    try {
+                        await LocalMediaDB.put(record);
+                        if (editId && file) {
+                            this.revokeLocalObjectUrl(record.id);
+                        }
+                        if (editId) {
+                            this.localItems = this.localItems.map(i => i.id === record.id ? record : i);
+                            this.showToast("Media lokal diperbarui.", "success");
+                        } else {
+                            this.localItems = [...this.localItems, record];
+                            this.showToast("Media lokal disimpan di perangkat ini.", "success");
+                        }
+                        this.pendingLocalFile = null;
+                        this.syncCombinedItems();
+                        this.toggleView('gallery');
+                    } catch (err) {
+                        console.error("LocalMediaDB Save Error:", err);
+                        if (err && err.name === 'QuotaExceededError') {
+                            this.showToast("Penyimpanan lokal browser penuh.", "error");
+                        } else {
+                            this.showToast("Gagal menyimpan media lokal di browser.", "error");
+                        }
+                    }
+                    return;
+                }
+
                 if (!url) return this.showToast("URL tidak boleh kosong.", "error");
 
-                // PARSER GOOGLE DRIVE CERDAS
-                if (url.includes('drive.google.com/file/d/')) {
+                // PARSER GOOGLE DRIVE, YOUTUBE & VALIDASI HTTP(S)
+                const driveUrl = normalizeDriveUrl(url);
+                if (driveUrl) {
                     type = 'iframe';
-                    url = url.replace(/\/view.*$/, '') + '/preview';
+                    url = driveUrl;
                     this.showToast("Link Google Drive dienkapsulasi menjadi Iframe.", "info");
+                } else if (type === 'youtube') {
+                    const ytId = extractYouTubeId(url);
+                    if (!ytId) {
+                        return this.showToast("URL atau Video ID YouTube tidak valid.", "error");
+                    }
+                    url = ytId;
+                } else {
+                    const safeUrl = sanitizeMediaUrl(url);
+                    if (!safeUrl) {
+                        return this.showToast("URL atau path media lokal tidak valid.", "error");
+                    }
+                    url = safeUrl;
                 }
 
                 const payload = { title, type, url, duration, isPrayer, isBell, bellTemplate, bellTimes, isMuted };
 
                 if (is_preview) {
                     if (editId) {
-                        const idx = this.currentItems.findIndex(i => i.id === editId);
-                        if (idx !== -1) this.currentItems[idx] = { ...this.currentItems[idx], ...payload };
+                        const idx = this.cloudItems.findIndex(i => i.id === editId);
+                        if (idx !== -1) this.cloudItems[idx] = { ...this.cloudItems[idx], ...payload };
                         this.showToast("Entitas berhasil diperbarui.", "success");
                     } else {
-                        this.currentItems.push({ id: 'm_' + Date.now(), ...payload });
+                        this.cloudItems.push({ id: 'm_' + Date.now(), ...payload });
                         this.showToast("Media berhasil disuntikkan.", "success");
                     }
-                    this.renderGallery();
+                    this.syncCombinedItems();
                     this.toggleView('gallery');
                 } else {
                     try {
@@ -648,26 +1254,41 @@
                 const item = this.currentItems.find(i => i.id === id);
                 if (!item) return;
 
+                this.pendingLocalFile = null;
+                document.getElementById('inputLocalFile').value = '';
                 document.getElementById('editId').value = id;
-                document.getElementById('inputTitle').value = item.title;
-                document.getElementById('inputType').value = item.type;
-                document.getElementById('inputUrl').value = item.url;
-                document.getElementById('inputDuration').value = item.duration;
+                document.getElementById('inputTitle').value = item.title || '';
+                document.getElementById('inputType').value = item.type || 'iframe';
+                document.getElementById('inputUrl').value = item.url || '';
+                document.getElementById('inputDuration').value = clampDuration(item.duration);
                 document.getElementById('inputIsPrayer').checked = item.isPrayer || false;
                 document.getElementById('inputIsBell').checked = item.isBell || false;
+
+                if (item.isLocal) {
+                    this.setSourceMode('local', true);
+                    document.getElementById('localFileMeta').textContent = `File tersimpan: ${item.fileName || item.title} (${formatBytes(item.fileSize || 0)}) — pilih file baru jika ingin mengganti`;
+                } else {
+                    this.setSourceMode('url', true);
+                    document.getElementById('localFileMeta').textContent = 'Belum ada file dipilih.';
+                }
 
                 const tpl = item.bellTemplate || 'reguler';
                 this.selectBellTemplate(tpl);
                 if (item.bellTimes) {
                     document.getElementById('inputBellTimes').value = item.bellTimes;
                     this.renderBellTimeBadges(item.bellTimes);
+                } else if (tpl === 'kustom') {
+                    document.getElementById('inputBellTimes').value = '';
+                    this.renderBellTimeBadges('');
                 }
 
                 document.getElementById('bellBox').classList.toggle('hidden', !item.isBell);
                 document.getElementById('inputIsMuted').checked = item.isMuted || false;
 
-                document.getElementById('formTitle').innerHTML = `<i class="ph-bold ph-pencil-simple text-cyan-400"></i> Modifikasi Entitas`;
-                document.getElementById('btnSubmitForm').innerText = "Perbarui Database";
+                const formTitle = document.getElementById('formTitle');
+                const icon = document.createElement('i');
+                icon.className = "ph-bold ph-pencil-simple text-cyan-400";
+                formTitle.replaceChildren(icon, document.createTextNode(" Modifikasi Entitas"));
                 this.toggleView('add');
             },
 
@@ -684,11 +1305,25 @@
             executeDelete: async function() {
                 if (!this.targetDeleteId) return;
                 const id = this.targetDeleteId;
+                const targetItem = this.currentItems.find(i => i.id === id);
                 this.closeDeleteModal();
 
+                if (targetItem?.isLocal) {
+                    try {
+                        await LocalMediaDB.remove(id);
+                        this.revokeLocalObjectUrl(id);
+                        this.localItems = this.localItems.filter(i => i.id !== id);
+                        this.syncCombinedItems();
+                        this.showToast("Media lokal dihapus dari perangkat.", "success");
+                    } catch (err) {
+                        this.showToast("Gagal menghapus media lokal.", "error");
+                    }
+                    return;
+                }
+
                 if (is_preview) {
-                    this.currentItems = this.currentItems.filter(i => i.id !== id);
-                    this.renderGallery();
+                    this.cloudItems = this.cloudItems.filter(i => i.id !== id);
+                    this.syncCombinedItems();
                     this.showToast("Entitas dimusnahkan.", "success");
                 } else {
                     try {
@@ -702,41 +1337,57 @@
 
             // JADWAL SHOLAT: H-5 hingga H+15 (Total 20 Menit)
             fetchPrayerTimes: async function() {
+                if (this.prayerFetching) return;
+                this.prayerFetching = true;
+                this.lastPrayerFetchAttempt = Date.now();
                 try {
                     const today = new Date();
+                    const dateKey = getLocalDateKey(today);
                     const y = today.getFullYear();
                     const m = String(today.getMonth() + 1).padStart(2, '0');
                     const d = String(today.getDate()).padStart(2, '0');
 
                     // ID 2113 = Kota Banjarmasin
                     const res = await fetch(`https://api.myquran.com/v2/sholat/jadwal/2113/${y}/${m}/${d}`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
                     const data = await res.json();
-                    if (data.status && data.data.jadwal) {
+                    if (data?.status && data?.data?.jadwal) {
                         this.prayerJadwal = data.data.jadwal;
-                        document.getElementById('astralStatus').innerText = "Astral (BANJARMASIN 2113) Sinkron.";
-                        this.startPrayerMonitor();
+                        this.prayerDateKey = dateKey;
+                        this.setAstralStatus("Astral (BANJARMASIN 2113) Sinkron.", true);
+                    } else {
+                        throw new Error("Format jadwal sholat tidak valid");
                     }
                 } catch (e) {
-                    document.getElementById('astralStatus').innerText = "Gagal memindai jadwal sholat.";
+                    console.error("Fetch Prayer Times Error:", e);
+                    this.setAstralStatus("Gagal memindai jadwal sholat (mencoba ulang)...", false);
+                } finally {
+                    this.prayerFetching = false;
                 }
             },
 
             startPrayerMonitor: function() {
                 if (this.prayerInterval) clearInterval(this.prayerInterval);
                 const check = () => {
-                    if (!this.prayerJadwal) return;
                     const now = new Date();
+                    const todayKey = getLocalDateKey(now);
+                    if (this.prayerDateKey !== todayKey && !this.prayerFetching && (Date.now() - this.lastPrayerFetchAttempt >= 60000)) {
+                        this.fetchPrayerTimes();
+                    }
+
+                    if (!this.prayerJadwal) return;
                     const currentMins = (now.getHours() * 60) + now.getMinutes();
                     const times = [this.prayerJadwal.subuh, this.prayerJadwal.dzuhur, this.prayerJadwal.ashar, this.prayerJadwal.maghrib, this.prayerJadwal.isya];
 
                     let isPrayerNow = false;
                     for (const t of times) {
                         if (!t) continue;
-                        const [h, min] = t.split(':').map(Number);
-                        const targetMins = (h * 60) + min;
+                        const parts = t.split(':').map(Number);
+                        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
+                        const targetMins = (parts[0] * 60) + parts[1];
 
                         // JENDELA SHOLAT: H-5 Menit sampai H+15 Menit (Total 20 Menit)
-                        if (currentMins >= (targetMins - 5) && currentMins < (targetMins + 15)) {
+                        if (isTimeInWindow(currentMins, targetMins, 5, 15, 1440)) {
                             isPrayerNow = true;
                             break;
                         }
@@ -766,56 +1417,69 @@
                 if (this.bellInterval) clearInterval(this.bellInterval);
                 const check = () => {
                     const bellItems = this.currentItems.filter(i => i.isBell && i.bellTimes);
-                    if (bellItems.length === 0) {
-                        if (this.isBellModeActive) {
-                            this.isBellModeActive = false;
-                            if (!document.getElementById('viewSlideshow').classList.contains('hidden')) {
-                                this.startSlideshow(0);
-                            }
-                        }
-                        return;
-                    }
-
                     const now = new Date();
                     const currentSecs = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
 
-                    let isBellNow = false;
+                    const matchedIds = [];
                     for (const item of bellItems) {
-                        const times = item.bellTimes.split(',').map(t => t.trim()).filter(Boolean);
+                        const times = String(item.bellTimes).split(',').map(t => t.trim()).filter(Boolean);
+                        let matched = false;
                         for (const timeStr of times) {
                             const parts = timeStr.split(':').map(Number);
                             if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
                             const targetSecs = (parts[0] * 3600) + (parts[1] * 60);
 
                             // JENDELA BEL: H-30 Detik sampai H+180 Detik (3 Menit pasca-bel)
-                            const startWindow = targetSecs - 30;
-                            const endWindow = targetSecs + 180;
-
-                            if (currentSecs >= startWindow && currentSecs < endWindow) {
-                                isBellNow = true;
+                            if (isTimeInWindow(currentSecs, targetSecs, 30, 180, 86400)) {
+                                matched = true;
                                 break;
                             }
                         }
-                        if (isBellNow) break;
+                        if (matched) matchedIds.push(item.id);
                     }
+
+                    const isBellNow = matchedIds.length > 0;
+                    const prevKey = this.activeBellIds.join(',');
+                    const nextKey = matchedIds.join(',');
+                    const slideshowVisible = !document.getElementById('viewSlideshow').classList.contains('hidden');
 
                     if (isBellNow && !this.isBellModeActive) {
                         this.isBellModeActive = true;
+                        this.activeBellIds = matchedIds;
                         this.showToast("BEL SEKOLAH: Layar diambil alih (H-30s hingga H+3m).", "info");
-                        if (!document.getElementById('viewSlideshow').classList.contains('hidden')) {
-                            this.startSlideshow(0);
-                        }
+                        if (slideshowVisible) this.startSlideshow(0);
                     } else if (!isBellNow && this.isBellModeActive) {
                         this.isBellModeActive = false;
+                        this.activeBellIds = [];
                         this.showToast("BEL SELESAI: Layar kembali normal.", "success");
-                        if (!document.getElementById('viewSlideshow').classList.contains('hidden')) {
-                            this.startSlideshow(0);
-                        }
+                        if (slideshowVisible) this.startSlideshow(0);
+                    } else if (isBellNow && prevKey !== nextKey) {
+                        this.activeBellIds = matchedIds;
+                        if (slideshowVisible) this.startSlideshow(0);
                     }
                 };
 
                 check();
                 this.bellInterval = setInterval(check, 1000);
+            },
+
+            clearSlideTimers: function() {
+                if (this.slideTimer) {
+                    clearTimeout(this.slideTimer);
+                    this.slideTimer = null;
+                }
+                if (this.progressTimer) {
+                    clearTimeout(this.progressTimer);
+                    this.progressTimer = null;
+                }
+                if (this.fadeTimer) {
+                    clearTimeout(this.fadeTimer);
+                    this.fadeTimer = null;
+                }
+                if (this.cleanupTimer) {
+                    clearTimeout(this.cleanupTimer);
+                    this.cleanupTimer = null;
+                }
             },
 
             startSlideshow: function(startIndex = 0) {
@@ -827,21 +1491,303 @@
                 this.playSlide(this.currentSlideIndex);
             },
 
+            cleanupBuffer: function(bufferId) {
+                const fn = this.bufferCleanups[bufferId];
+                this.bufferCleanups[bufferId] = null;
+                if (typeof fn === 'function') {
+                    try { fn(); } catch {}
+                }
+                const el = document.getElementById(bufferId);
+                if (el) el.replaceChildren();
+            },
+
+            createSeamlessVideoElement: function(safeUrl, media, gen, onReady) {
+                const wrapper = document.createElement('div');
+                wrapper.className = "relative w-full h-full bg-black overflow-hidden";
+
+                const makeVideo = (visible) => {
+                    const v = document.createElement('video');
+                    v.src = safeUrl;
+                    v.preload = 'auto';
+                    v.playsInline = true;
+                    v.loop = false;
+                    v.muted = Boolean(media.isMuted);
+                    v.autoplay = false;
+                    v.className = "absolute inset-0 w-full h-full object-contain pointer-events-none bg-black";
+                    v.style.opacity = visible ? '1' : '0';
+                    v.style.zIndex = visible ? '2' : '1';
+                    return v;
+                };
+
+                const vidA = makeVideo(true);
+                const vidB = makeVideo(false);
+                wrapper.append(vidA, vidB);
+                vidB.load();
+
+                let active = vidA;
+                let standby = vidB;
+                let switching = false;
+                let disposed = false;
+                let rafId = null;
+                let swapTimer = null;
+                let readyFired = false;
+
+                const fireReady = () => {
+                    if (readyFired || disposed) return;
+                    readyFired = true;
+                    if (typeof onReady === 'function') onReady();
+                };
+
+                vidA.addEventListener('playing', fireReady, { once: true });
+                vidA.addEventListener('loadeddata', () => {
+                    if (vidA.readyState >= 2) fireReady();
+                }, { once: true });
+
+                const triggerSwap = () => {
+                    if (disposed || switching || gen !== this.slideGeneration) return;
+                    switching = true;
+
+                    standby.muted = active.muted;
+                    if (standby.currentTime > 0.05) {
+                        try { standby.currentTime = 0; } catch {}
+                    }
+                    standby.play().catch(() => {});
+
+                    standby.style.transition = 'opacity 120ms linear';
+                    standby.style.zIndex = '2';
+                    standby.style.opacity = '1';
+                    active.style.zIndex = '1';
+
+                    swapTimer = setTimeout(() => {
+                        if (disposed) return;
+                        try { active.pause(); } catch {}
+                        active.style.transition = 'none';
+                        active.style.opacity = '0';
+                        try { active.currentTime = 0; } catch {}
+                        const prev = active;
+                        active = standby;
+                        standby = prev;
+                        switching = false;
+                    }, 140);
+                };
+
+                const tick = () => {
+                    if (disposed || gen !== this.slideGeneration) return;
+                    const dur = active.duration;
+                    const lead = computeLoopLeadSeconds(dur, 0.28);
+                    if (lead > 0 && !active.paused && (dur - active.currentTime) <= lead) {
+                        triggerSwap();
+                    }
+                    rafId = requestAnimationFrame(tick);
+                };
+
+                vidA.addEventListener('ended', triggerSwap);
+                vidB.addEventListener('ended', triggerSwap);
+
+                vidA.play().catch(() => {
+                    if (disposed) return;
+                    if (!vidA.muted) {
+                        vidA.muted = true;
+                        vidB.muted = true;
+                        vidA.play().catch(() => {});
+                        this.showToast("Autoplay audio diblokir browser — video diputar bisu.", "info");
+                    }
+                });
+
+                rafId = requestAnimationFrame(tick);
+
+                const cleanup = () => {
+                    disposed = true;
+                    if (rafId !== null) {
+                        cancelAnimationFrame(rafId);
+                        rafId = null;
+                    }
+                    if (swapTimer) {
+                        clearTimeout(swapTimer);
+                        swapTimer = null;
+                    }
+                    [vidA, vidB].forEach((v) => {
+                        try { v.pause(); } catch {}
+                        v.removeAttribute('src');
+                        try { v.load(); } catch {}
+                    });
+                };
+
+                return { element: wrapper, cleanup };
+            },
+
+            createSeamlessYouTubeElement: function(yId, media, gen, onReady) {
+                const wrapper = document.createElement('div');
+                wrapper.className = "relative w-full h-full bg-black overflow-hidden yt-seamless-host";
+
+                const mountEl = document.createElement('div');
+                mountEl.className = "w-full h-full";
+                wrapper.appendChild(mountEl);
+
+                let player = null;
+                let pollInterval = null;
+                let readyTimer = null;
+                let fallbackTimer = null;
+                let disposed = false;
+                let readyFired = false;
+                let seeking = false;
+
+                const safeOrigin = (window.location.origin && window.location.origin !== 'null')
+                    ? window.location.origin
+                    : null;
+
+                loadYouTubeAPI().then((YT) => {
+                    if (disposed || gen !== this.slideGeneration) return;
+
+                    if (!YT || !YT.Player) {
+                        const iframe = document.createElement('iframe');
+                        iframe.src = `https://www.youtube.com/embed/${yId}?autoplay=1&controls=0&loop=1&playlist=${yId}&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1${media.isMuted ? '&mute=1' : ''}`;
+                        iframe.className = "w-full h-full border-none pointer-events-auto scale-105";
+                        iframe.allow = "autoplay; encrypted-media";
+                        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+                        iframe.addEventListener('load', () => {
+                            if (disposed) return;
+                            readyTimer = setTimeout(() => {
+                                if (!disposed && !readyFired) {
+                                    readyFired = true;
+                                    if (typeof onReady === 'function') onReady();
+                                }
+                            }, 200);
+                        });
+                        mountEl.replaceWith(iframe);
+                        return;
+                    }
+
+                    const playerVars = {
+                        autoplay: 1,
+                        mute: media.isMuted ? 1 : 0,
+                        controls: 0,
+                        disablekb: 1,
+                        fs: 0,
+                        iv_load_policy: 3,
+                        rel: 0,
+                        modestbranding: 1,
+                        playsinline: 1
+                    };
+                    if (safeOrigin) playerVars.origin = safeOrigin;
+
+                    player = new YT.Player(mountEl, {
+                        width: '100%',
+                        height: '100%',
+                        videoId: yId,
+                        playerVars,
+                        events: {
+                            onReady: (e) => {
+                                if (disposed) return;
+                                if (media.isMuted) {
+                                    try { e.target.mute(); } catch {}
+                                }
+                                try { e.target.playVideo(); } catch {}
+                                fallbackTimer = setTimeout(() => {
+                                    if (disposed || gen !== this.slideGeneration) return;
+                                    try {
+                                        if (e.target.getPlayerState() !== YT.PlayerState.PLAYING && !media.isMuted) {
+                                            e.target.mute();
+                                            e.target.playVideo();
+                                            this.showToast("Autoplay audio YouTube diblokir browser — diputar bisu.", "info");
+                                        }
+                                    } catch {}
+                                }, 1500);
+                            },
+                            onStateChange: (e) => {
+                                if (disposed) return;
+                                if (e.data === YT.PlayerState.PLAYING) {
+                                    seeking = false;
+                                    if (!readyFired) {
+                                        readyTimer = setTimeout(() => {
+                                            if (!disposed && !readyFired) {
+                                                readyFired = true;
+                                                if (typeof onReady === 'function') onReady();
+                                            }
+                                        }, 180);
+                                    }
+                                } else if (e.data === YT.PlayerState.ENDED) {
+                                    try {
+                                        e.target.seekTo(0, true);
+                                        e.target.playVideo();
+                                    } catch {}
+                                }
+                            },
+                            onError: () => {
+                                if (!disposed && !readyFired) {
+                                    readyFired = true;
+                                    if (typeof onReady === 'function') onReady();
+                                }
+                            }
+                        }
+                    });
+
+                    pollInterval = setInterval(() => {
+                        if (disposed || gen !== this.slideGeneration || !player || typeof player.getDuration !== 'function') return;
+                        try {
+                            if (player.getPlayerState() !== YT.PlayerState.PLAYING || seeking) return;
+                            const dur = player.getDuration();
+                            const cur = player.getCurrentTime();
+                            const lead = computeLoopLeadSeconds(dur, 0.35);
+                            if (lead > 0 && (dur - cur) <= lead) {
+                                seeking = true;
+                                player.seekTo(0, true);
+                                player.playVideo();
+                                setTimeout(() => { seeking = false; }, 400);
+                            }
+                        } catch {}
+                    }, 80);
+                });
+
+                const cleanup = () => {
+                    disposed = true;
+                    if (pollInterval) {
+                        clearInterval(pollInterval);
+                        pollInterval = null;
+                    }
+                    if (readyTimer) {
+                        clearTimeout(readyTimer);
+                        readyTimer = null;
+                    }
+                    if (fallbackTimer) {
+                        clearTimeout(fallbackTimer);
+                        fallbackTimer = null;
+                    }
+                    if (player && typeof player.destroy === 'function') {
+                        try { player.destroy(); } catch {}
+                        player = null;
+                    }
+                };
+
+                return { element: wrapper, cleanup };
+            },
+
             closeSlideshow: function() {
-                if (this.slideTimer) clearTimeout(this.slideTimer);
+                this.slideGeneration++;
+                this.clearSlideTimers();
                 document.getElementById('viewSlideshow').classList.add('hidden');
-                document.getElementById('bufferA').innerHTML = '';
-                document.getElementById('bufferB').innerHTML = '';
-                document.getElementById('bufferA').style.opacity = '0';
-                document.getElementById('bufferB').style.opacity = '0';
-                this.currentPlayingId = null;
+                this.cleanupBuffer('bufferA');
+                this.cleanupBuffer('bufferB');
+                const bufA = document.getElementById('bufferA');
+                const bufB = document.getElementById('bufferB');
+                bufA.style.opacity = '0';
+                bufB.style.opacity = '0';
+                bufA.style.zIndex = '1';
+                bufB.style.zIndex = '1';
+                this.currentPlayingSignature = null;
             },
 
             playSlide: function(index) {
+                this.slideGeneration++;
+                this.clearSlideTimers();
+                const gen = this.slideGeneration;
+
                 let activePlaylist = this.currentItems;
 
                 if (this.isBellModeActive) {
-                    const bellMedia = this.currentItems.filter(i => i.isBell);
+                    const bellMedia = this.currentItems.filter(i =>
+                        this.activeBellIds.length > 0 ? this.activeBellIds.includes(i.id) : i.isBell
+                    );
                     if (bellMedia.length > 0) activePlaylist = bellMedia;
                 } else if (this.isPrayerModeActive) {
                     const prayerMedia = this.currentItems.filter(i => i.isPrayer);
@@ -852,70 +1798,149 @@
                 if (index >= activePlaylist.length) index = 0;
                 this.currentSlideIndex = index;
                 const media = activePlaylist[index];
+                const durationSec = clampDuration(media.duration);
 
                 // Update HUD
-                document.getElementById('hudTitle').innerText = media.title;
-                document.getElementById('hudBadgeType').innerText = media.type;
-                document.getElementById('hudStatus').innerText = this.isBellModeActive ? "Mode Bel Sekolah" : (this.isPrayerModeActive ? "Mode Waktu Sholat" : "Rotasi Normal");
+                document.getElementById('hudTitle').textContent = media.title || 'Tanpa Judul';
+                document.getElementById('hudBadgeType').textContent = media.type || 'iframe';
+                document.getElementById('hudStatus').textContent = this.isBellModeActive ? "Mode Bel Sekolah" : (this.isPrayerModeActive ? "Mode Waktu Sholat" : "Rotasi Normal");
 
                 // Progress Bar Animation
                 const pBar = document.getElementById('slideProgressBar');
                 pBar.style.transition = 'none';
                 pBar.style.width = '0%';
-                setTimeout(() => {
-                    pBar.style.transition = `width ${media.duration}s linear`;
+                this.progressTimer = setTimeout(() => {
+                    if (gen !== this.slideGeneration) return;
+                    pBar.style.transition = `width ${durationSec}s linear`;
                     pBar.style.width = '100%';
                 }, 50);
 
-                // JANGKAR MEMORI: Jika media yang sama di-loop (web sholat atau web bel tunggal)
+                // JANGKAR MEMORI: Jika media yang sama (dan properti tampilannya sama) di-loop
                 // Jangan buat ulang DOM / jangan reload, pertahankan web berjalan lancar!
-                if (this.currentPlayingId === media.id) {
-                    if (this.slideTimer) clearTimeout(this.slideTimer);
+                const signature = `${media.id}|${media.type}|${media.url}|${Boolean(media.isMuted)}|${media.isLocal ? (media.updatedAt || media.createdAt || '') : ''}`;
+                if (this.currentPlayingSignature === signature) {
                     this.slideTimer = setTimeout(() => {
-                        this.playSlide(this.currentSlideIndex + 1);
-                    }, media.duration * 1000);
+                        if (gen === this.slideGeneration) this.playSlide(this.currentSlideIndex + 1);
+                    }, durationSec * 1000);
                     return;
                 }
 
-                // Double Buffering: Siapkan target buffer baru
-                const nextBufferId = (this.activeBuffer === 'bufferA') ? 'bufferB' : 'bufferA';
-                const currentBufferEl = document.getElementById(this.activeBuffer);
+                // Double Buffering: Siapkan target buffer baru di atas buffer aktif saat ini
+                const prevBufferId = this.activeBuffer;
+                const nextBufferId = (prevBufferId === 'bufferA') ? 'bufferB' : 'bufferA';
+                const currentBufferEl = document.getElementById(prevBufferId);
                 const nextBufferEl = document.getElementById(nextBufferId);
 
-                // Generate Content dengan Seamless Temporal Looping
-                let contentHTML = '';
+                this.cleanupBuffer(nextBufferId);
+                nextBufferEl.style.transition = 'none';
+                nextBufferEl.style.opacity = '0';
+                nextBufferEl.style.zIndex = '2';
+                currentBufferEl.style.zIndex = '1';
+
+                let revealed = false;
+                const revealSlide = () => {
+                    if (revealed || gen !== this.slideGeneration) return;
+                    revealed = true;
+                    if (this.fadeTimer) {
+                        clearTimeout(this.fadeTimer);
+                        this.fadeTimer = null;
+                    }
+                    nextBufferEl.style.transition = '';
+                    void nextBufferEl.offsetWidth;
+                    nextBufferEl.style.opacity = '1';
+                    this.activeBuffer = nextBufferId;
+                    this.currentPlayingSignature = signature;
+
+                    // Biarkan buffer lama tetap terlihat di bawahnya selama crossfade, lalu bersihkan
+                    this.cleanupTimer = setTimeout(() => {
+                        if (gen !== this.slideGeneration) return;
+                        currentBufferEl.style.opacity = '0';
+                        currentBufferEl.style.zIndex = '1';
+                        this.cleanupBuffer(prevBufferId);
+                    }, 750);
+                };
+
+                const buildFallback = (msg) => {
+                    const fallbackEl = document.createElement('div');
+                    fallbackEl.className = "text-slate-300 text-sm px-6 text-center";
+                    fallbackEl.textContent = msg;
+                    return fallbackEl;
+                };
+
+                // Generate Content via safe DOM APIs (ready-gated reveal untuk hilangkan kilatan abu-abu)
+                let contentEl = null;
+                let mediaCleanup = null;
+
                 if (media.type === 'iframe') {
-                    contentHTML = `<iframe src="${media.url}" class="w-full h-full border-none pointer-events-auto" sandbox="allow-scripts allow-same-origin allow-presentation allow-forms"></iframe>`;
+                    const safeUrl = normalizeDriveUrl(media.url) || sanitizeMediaUrl(media.url);
+                    if (!safeUrl) {
+                        this.showToast(`URL iframe tidak valid: ${media.title || 'Tanpa Judul'}`, "error");
+                        contentEl = buildFallback(`URL media tidak valid: ${media.title || 'Tanpa Judul'}`);
+                        this.fadeTimer = setTimeout(revealSlide, 50);
+                    } else {
+                        const iframe = document.createElement('iframe');
+                        iframe.className = "w-full h-full border-none pointer-events-auto";
+                        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms');
+                        iframe.allow = "autoplay; fullscreen";
+                        iframe.referrerPolicy = "no-referrer";
+                        iframe.addEventListener('load', () => {
+                            setTimeout(revealSlide, 120);
+                        });
+                        iframe.src = safeUrl;
+                        contentEl = iframe;
+                        this.fadeTimer = setTimeout(revealSlide, 2500);
+                    }
                 } else if (media.type === 'youtube') {
-                    let yId = media.url;
-                    if (media.url.includes('v=')) yId = media.url.split('v=')[1].split('&')[0];
-                    else if (media.url.includes('youtu.be/')) yId = media.url.split('youtu.be/')[1].split('?')[0];
-                    contentHTML = `<iframe src="https://www.youtube.com/embed/${yId}?autoplay=1&controls=0&loop=1&playlist=${yId}&modestbranding=1&rel=0${media.isMuted ? '&mute=1' : ''}" class="w-full h-full border-none pointer-events-auto scale-105" allow="autoplay; encrypted-media"></iframe>`;
+                    const yId = extractYouTubeId(media.url);
+                    if (!yId) {
+                        this.showToast(`Video YouTube tidak valid: ${media.title || 'Tanpa Judul'}`, "error");
+                        contentEl = buildFallback(`Media YouTube tidak valid: ${media.title || 'Tanpa Judul'}`);
+                        this.fadeTimer = setTimeout(revealSlide, 50);
+                    } else {
+                        const seamlessYt = this.createSeamlessYouTubeElement(yId, media, gen, revealSlide);
+                        contentEl = seamlessYt.element;
+                        mediaCleanup = seamlessYt.cleanup;
+                        this.fadeTimer = setTimeout(revealSlide, 4000);
+                    }
                 } else if (media.type === 'video') {
-                    contentHTML = `<video src="${media.url}" autoplay loop ${media.isMuted ? 'muted' : ''} class="w-full h-full object-contain pointer-events-none" ontimeupdate="if(this.duration - this.currentTime < 0.15){ this.currentTime = 0.05; }"></video>`;
+                    const safeUrl = media.isLocal ? this.getLocalObjectUrl(media) : sanitizeMediaUrl(media.url);
+                    if (!safeUrl) {
+                        this.showToast(`URL video tidak valid: ${media.title || 'Tanpa Judul'}`, "error");
+                        contentEl = buildFallback(`URL video tidak valid: ${media.title || 'Tanpa Judul'}`);
+                        this.fadeTimer = setTimeout(revealSlide, 50);
+                    } else {
+                        const seamless = this.createSeamlessVideoElement(safeUrl, media, gen, revealSlide);
+                        contentEl = seamless.element;
+                        mediaCleanup = seamless.cleanup;
+                        this.fadeTimer = setTimeout(revealSlide, 2500);
+                    }
                 } else if (media.type === 'image') {
-                    contentHTML = `<img src="${media.url}" alt="${media.title}" class="w-full h-full object-contain pointer-events-none">`;
+                    const safeUrl = media.isLocal ? this.getLocalObjectUrl(media) : sanitizeMediaUrl(media.url);
+                    if (!safeUrl) {
+                        this.showToast(`URL gambar tidak valid: ${media.title || 'Tanpa Judul'}`, "error");
+                        contentEl = buildFallback(`URL gambar tidak valid: ${media.title || 'Tanpa Judul'}`);
+                        this.fadeTimer = setTimeout(revealSlide, 50);
+                    } else {
+                        const img = document.createElement('img');
+                        img.alt = media.title || 'Media';
+                        img.className = "w-full h-full object-contain pointer-events-none";
+                        img.addEventListener('load', revealSlide);
+                        img.addEventListener('error', revealSlide);
+                        img.src = safeUrl;
+                        contentEl = img;
+                        this.fadeTimer = setTimeout(revealSlide, 2000);
+                    }
+                } else {
+                    contentEl = buildFallback(`Tipe media tidak dikenal: ${media.type || '-'}`);
+                    this.fadeTimer = setTimeout(revealSlide, 50);
                 }
 
-                nextBufferEl.innerHTML = contentHTML;
+                this.bufferCleanups[nextBufferId] = mediaCleanup;
+                nextBufferEl.replaceChildren(contentEl);
 
-                // Eksekusi Crossfade tanpa layar hitam
-                setTimeout(() => {
-                    nextBufferEl.style.opacity = '1';
-                    currentBufferEl.style.opacity = '0';
-                    this.activeBuffer = nextBufferId;
-                    this.currentPlayingId = media.id;
-
-                    // Bersihkan buffer lama setelah transisi selesai
-                    setTimeout(() => {
-                        currentBufferEl.innerHTML = '';
-                    }, 800);
-                }, 80);
-
-                if (this.slideTimer) clearTimeout(this.slideTimer);
                 this.slideTimer = setTimeout(() => {
-                    this.playSlide(this.currentSlideIndex + 1);
-                }, media.duration * 1000);
+                    if (gen === this.slideGeneration) this.playSlide(this.currentSlideIndex + 1);
+                }, durationSec * 1000);
             },
 
             setupKeyboardEvents: function() {
@@ -941,7 +1966,11 @@
                 if (type === "info") bg = "bg-cyan-950/90 border-cyan-500/50 text-cyan-200";
 
                 toast.className = `px-4 py-2.5 rounded-xl border text-xs font-semibold backdrop-blur shadow-xl transition-all duration-300 transform translate-y-2 opacity-0 flex items-center gap-2 ${bg}`;
-                toast.innerHTML = `<i class="ph-bold ${type === 'error' ? 'ph-warning-circle' : 'ph-info'} text-base"></i><span>${message}</span>`;
+                const icon = document.createElement('i');
+                icon.className = `ph-bold ${type === 'error' ? 'ph-warning-circle' : 'ph-info'} text-base`;
+                const span = document.createElement('span');
+                span.textContent = String(message ?? '');
+                toast.replaceChildren(icon, span);
                 container.appendChild(toast);
 
                 setTimeout(() => {
