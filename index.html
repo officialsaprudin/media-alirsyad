@@ -625,6 +625,7 @@
 
             // Penanda Autoplay Otomatis saat Buka Halaman
             hasAutoStarted: false,
+            pendingAutoPlayId: null,
 
             // Logika Waktu Sholat
             prayerJadwal: null,
@@ -660,13 +661,34 @@
                 }
             },
 
+            playMediaById: function(id) {
+                if (!id) return false;
+                const idx = this.currentItems.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    this.pendingAutoPlayId = null;
+                    this.hasAutoStarted = true;
+                    this.startSlideshow(idx);
+                    return true;
+                }
+                this.pendingAutoPlayId = id;
+                return false;
+            },
+
             syncCombinedItems: function() {
                 this.currentItems = [...this.cloudItems, ...this.localItems];
                 this.renderGallery();
 
                 if (this.currentItems.length === 0) {
+                    this.pendingAutoPlayId = null;
                     if (!document.getElementById('viewSlideshow').classList.contains('hidden')) {
                         this.closeSlideshow();
+                    }
+                } else if (this.pendingAutoPlayId) {
+                    const targetIdx = this.currentItems.findIndex(i => i.id === this.pendingAutoPlayId);
+                    if (targetIdx !== -1) {
+                        this.pendingAutoPlayId = null;
+                        this.hasAutoStarted = true;
+                        this.startSlideshow(targetIdx);
                     }
                 } else if (!this.hasAutoStarted) {
                     this.hasAutoStarted = true;
@@ -1187,6 +1209,7 @@
                         this.pendingLocalFile = null;
                         this.syncCombinedItems();
                         this.toggleView('gallery');
+                        this.playMediaById(record.id);
                     } catch (err) {
                         console.error("LocalMediaDB Save Error:", err);
                         if (err && err.name === 'QuotaExceededError') {
@@ -1223,27 +1246,32 @@
                 const payload = { title, type, url, duration, isPrayer, isBell, bellTemplate, bellTimes, isMuted };
 
                 if (is_preview) {
+                    const savedId = editId || ('m_' + Date.now());
                     if (editId) {
                         const idx = this.cloudItems.findIndex(i => i.id === editId);
                         if (idx !== -1) this.cloudItems[idx] = { ...this.cloudItems[idx], ...payload };
                         this.showToast("Entitas berhasil diperbarui.", "success");
                     } else {
-                        this.cloudItems.push({ id: 'm_' + Date.now(), ...payload });
+                        this.cloudItems.push({ id: savedId, ...payload });
                         this.showToast("Media berhasil disuntikkan.", "success");
                     }
                     this.syncCombinedItems();
                     this.toggleView('gallery');
+                    this.playMediaById(savedId);
                 } else {
                     try {
+                        let savedId = editId;
                         if (editId) {
                             await updateDoc(doc(db, "media", editId), payload);
                             this.showToast("Cloud diperbarui.", "success");
                         } else {
                             payload.createdAt = serverTimestamp();
-                            await addDoc(collection(db, "media"), payload);
+                            const docRef = await addDoc(collection(db, "media"), payload);
+                            savedId = docRef.id;
                             this.showToast("Disimpan ke Cloud.", "success");
                         }
                         this.toggleView('gallery');
+                        this.playMediaById(savedId);
                     } catch (err) {
                         this.showToast("Gagal menyimpan ke Cloud.", "error");
                     }
